@@ -1,5 +1,5 @@
 ;-----------------------------------------------------------------------
-; TNFSD.COM v0.5 -- a TNFS server for CP/M 2.2, through FujiNet.
+; TNFSD.COM v0.6 -- a TNFS server for CP/M 2.2, through FujiNet.
 ;
 ;       TNFSD                   serve the current drive, current user
 ;
@@ -54,6 +54,10 @@
 ;
 ;       ASM TNFSD               -> TNFSD.HEX
 ;       LOAD TNFSD              -> TNFSD.COM
+;
+; v0.6 (2026-12-18):
+; - A client that goes silent without closing (its machine lost power, for
+;   example) no longer blocks every other client. See CBUSY.
 ;
 ; v0.5 (code review, 2026-10-13):
 ; - RECVPK no longer waits for ever. If FujiNet sends nothing for about
@@ -180,6 +184,9 @@ DIRENT  EQU     13              ; table entry: name(11) + records(2)
 DXPER   EQU     16              ; entries per READDIRX reply
 RXQMAX  EQU     1100            ; the TCP stream queue
 IDLMAX  EQU     8               ; quiet polls before the ACCEPT check
+IDLDRP  EQU     600             ; refused ACCEPTs before a silent client
+                                ; is dropped (about 1 minute)
+ERRBSY  EQU     0CDH            ; STATUS error 205: a client is connected
 
 ;=======================================================================
 ; MAIN
@@ -337,6 +344,7 @@ LACPT:  XRA     A               ; a fresh session
         STA     NFFLAG
         LXI     H,0
         SHLD    RXQLEN
+        SHLD    BUSYN
         LXI     D,MCONN
         MVI     C,PRSTR
         CALL    BDOS
@@ -354,6 +362,8 @@ CLOOP:  CALL    CKCTLC
         JZ      CIDLE
         XRA     A
         STA     IDLEN
+        LXI     H,0
+        SHLD    BUSYN
         CALL    FILLQ
         CALL    PROCQ
         LDA     PERR
@@ -377,17 +387,39 @@ CIDLE:  LDA     RXBUF+8
         JC      CLOOP
         XRA     A
         STA     IDLEN
+        LDA     RXBUF+9         ; STATUS's error byte, for CBUSY
+        STA     IDLERR
         MVI     A,CMDACPT
         CALL    NBARE
         LDA     RXBUF+1
         CPI     ACKCMD
-        JNZ     CLOOP           ; no one new: our client is still there
+        JNZ     CBUSY           ; our client is still there, or seems to be
         CALL    CLSALL          ; the old client is gone: as ENDCL, but
         CALL    SUMMRY          ; the new one is already accepted
         LXI     D,MCLOSE
         MVI     C,PRSTR
         CALL    BDOS
         JMP     LACPT
+
+;---- v0.6: newer FujiNet firmware (after October 2026, fujinet-firmware
+;---- #1993) refuses ACCEPT while the old client looks connected, even
+;---- when a new one is waiting. A client that lost power looks connected
+;---- for hours, so every other client got no answer. The refusal leaves
+;---- error 205 in STATUS. Count those: after IDLDRP of them with nothing
+;---- received, drop the client. If it was only idle, FujiNet's TNFS
+;---- client connects and mounts again by itself. Older firmware answers
+;---- 209 (no one waiting), so nothing changes there.
+CBUSY:  LDA     IDLERR
+        CPI     ERRBSY
+        JNZ     CLOOP
+        LHLD    BUSYN
+        INX     H
+        SHLD    BUSYN
+        LXI     D,0-IDLDRP      ; carry = BUSYN >= IDLDRP
+        DAD     D
+        JNC     CLOOP
+        LXI     D,MIDLE
+        JMP     ENDCL
 CGONE:  LXI     D,MCLOSE        ; the client closed
         JMP     ENDCL
 CPERR:  LXI     D,MPERR         ; a request we can't parse -- drop it
@@ -2556,7 +2588,7 @@ KDOT:   LHLD    HPOSP
 SPEC:   DB      'N1:TCP://:16384/',0
 BADCH:  DB      '<>.,;:=?*[]/"',0     ; not allowed in a CP/M file name
 
-MBAN1:  DB      'TNFSD v0.5: serving drive $'
+MBAN1:  DB      'TNFSD v0.6: serving drive $'
 MBAN2:  DB      ': (user $'
 MBAN3:  DB      ') on TCP port 16384.',CR,LF,'$'
 MIP1:   DB      'Connect to N1:TNFS://$'
@@ -2567,6 +2599,7 @@ MSCAN2: DB      ' files cached. Ctrl-C quits.',CR,LF,'$'
 MFAIL:  DB      'TNFSD: FujiNet refused to listen (NAK).',CR,LF,'$'
 MCONN:  DB      'Client connected.',CR,LF,'$'
 MCLOSE: DB      'Client disconnected.',CR,LF,'$'
+MIDLE:  DB      'Client silent too long -- dropped.',CR,LF,'$'
 MPERR:  DB      'Unreadable request -- client dropped.',CR,LF,'$'
 MSEND:  DB      '  Sending $'
 MRECV:  DB      '  Receiving $'
@@ -2647,6 +2680,8 @@ DIRP:   DS      2
 DECBUF: DS      8
 TOCNT:  DS      1               ; v0.5: RECVPK's outer count
 IDLEN:  DS      1               ; v0.5: quiet polls in a row (CLOOP)
+BUSYN:  DS      2               ; v0.6: ACCEPTs refused in a row (CBUSY)
+IDLERR: DS      1               ; v0.6: STATUS's error before the ACCEPT
 RXCK:   DS      1               ; v0.5: a reply's checksum, while checking
 CLSOK:  DS      1               ; v0.5: 1 = CLS1 is the client's CLOSE
 CLINTR: DS      1               ; v0.5: CLS1 dropped an upload

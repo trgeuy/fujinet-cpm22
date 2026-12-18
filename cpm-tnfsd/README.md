@@ -8,7 +8,7 @@ and `FUJIPUT`. That gives you CP/M-to-CP/M file transfer over a LAN.
 TNFSD                           serve the current drive, current user area
 ```
 
-Current version: `TNFSD` v0.5.
+Current version: `TNFSD` v0.6.
 
 ## Read the limits first
 
@@ -24,8 +24,12 @@ Current version: `TNFSD` v0.5.
   drives, and BIOS calls differ between the many home-made BIOSes.
 - **TCP only.** A TNFS client that uses only UDP cannot connect. FujiNet's own
   TNFS client tries TCP first, so `FUJIGET`, `FUJIPUT` and `FUJIDIR` work.
-- **One client at a time.** TNFSD serves one TCP connection at a time. It was not
-  tested with two clients at once.
+- **One client at a time.** TNFSD serves one TCP connection at a time. A second
+  client waits until the first one disconnects. If the first client sends
+  nothing (its machine lost power, for example), TNFSD drops it and serves the
+  next one. This takes about 1 minute with FujiNet firmware from after October
+  2026, and about 1 second with older firmware. The waiting client can give up
+  first: run its command again.
 - **Uploads replace existing files.** An upload to an existing name replaces the
   old file. `FUJIPUT` asks `Replace? (Y/N)` first. Other clients may not ask.
   TNFSD writes an upload to a temporary file (the name with the type `$$$`). It
@@ -68,7 +72,7 @@ Current version: `TNFSD` v0.5.
 TNFSD shows what it does on the console:
 
 ```
-TNFSD v0.5: serving drive A: (user 0) on TCP port 16384.
+TNFSD v0.6: serving drive A: (user 0) on TCP port 16384.
 Connect to N1:TNFS://192.168.1.30/
 40 files cached. Ctrl-C quits.
 Client connected.
@@ -136,7 +140,7 @@ ASM TNFSD                       -> TNFSD.HEX
 LOAD TNFSD                      -> TNFSD.COM
 ```
 
-`TNFSD.COM` is 5248 bytes.
+`TNFSD.COM` is 5376 bytes.
 
 ## How it works
 
@@ -161,6 +165,14 @@ LOAD TNFSD                      -> TNFSD.COM
   client is still there. An ACK means a new client has taken over: TNFSD ends
   the old session and starts the new one. Before v0.5, a client that connected
   again at once could leave TNFSD waiting for ever on the old connection.
+- Newer FujiNet firmware refuses `NET_CONTROL` while the old client looks
+  connected, also when a new client waits
+  ([fujinet-firmware #1993](https://github.com/FujiNetWIFI/fujinet-firmware/pull/1993)).
+  STATUS then shows error 205. A machine that lost power can look connected for
+  hours. So TNFSD counts these refusals. After 600 of them with nothing received,
+  it sends `NET_CLOSE_CLIENT` (`63H`) and shows `Client silent too long --
+  dropped.` A FujiNet client that was only idle connects again by itself, but
+  any file that it had open is closed.
 - Every reply from FujiNet is checked: its length, its checksum, a time limit
   between bytes, and the most bytes it can hold.
 
@@ -204,3 +216,17 @@ error replies.
 | `FUJIPUT` of a 92288-byte file to TNFSD, then read back | byte-identical (both) |
 | A client disconnects during an upload over an existing file | the old file is kept, no `$$$` file left |
 | FujiNet-PC stopped while TNFSD runs | `FujiNet stopped answering. Closed.` after 17 s |
+
+**v0.6 (2026-12-18).** "New" is FujiNet-PC built from `fujinet-firmware`
+`366eb76dd`. "Old" is FujiNet-PC `8f7231a78`. Both ran with `altairsim`. "Real" is a
+CompuPro 8085/88 machine at 2 MHz with a FujiNet RS232 adapter (firmware
+`3d9722fc1`, 76800 baud). v0.6 was not tested on a real adapter with the newer
+firmware.
+
+| Test | New | Old | Real |
+|---|---|---|---|
+| The scripted TNFS client, every command and error reply | pass | pass | pass |
+| Six client connections, each one at once after the last | all served | all served | all served |
+| A second client connects while the first is silent during an upload | served after 63 s (v0.5: no answer in 40 s) | served after 1.7 s | served after 1 s |
+| The file that the silent client was replacing | old file kept | old file kept | old file kept |
+| A client that sends one request every 20 s, for 80 s | not dropped | not dropped | not run |
