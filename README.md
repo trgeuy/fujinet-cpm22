@@ -108,11 +108,25 @@ This project needs the **RS232** flavor, since the Altair talks to it over a ser
 
 **Download**: <https://github.com/FujiNetWIFI/fujinet-firmware/releases>. Look for a release
 with an asset named `fujinet-pc-RS232_<version>_<platform>.<ext>` (or, on older/nightly tags,
-just `fujinet-RS232-<build>.zip`). Pick the asset matching your OS and CPU:
-`macos-14-arm64`/`macos-15-arm64` for Apple Silicon, `macos-15-x64` for Intel Macs,
-`ubuntu-22.04-amd64`/`ubuntu-24.04-amd64` for Linux, `windows-x64` for Windows. This project
-was tested against a nightly build that reports itself as `FujiNet v1.6-8f7231a78 2026-10-12
-23:27:33 (RS232)`. If something does not match this guide, that version is the reference point.
+just `fujinet-RS232-<build>.zip`). Pick the asset for your OS and CPU. This table shows the
+[nightly release](https://github.com/FujiNetWIFI/fujinet-firmware/releases/tag/nightly_fn_pc_v1.6.2-dev)
+on 2026-12-18. The names and the builds can change:
+
+| Your computer | Asset name ends in | Build inside |
+|---|---|---|
+| Apple Silicon Mac, macOS 26 or later | `macos-arm64` | 2026-12-18 |
+| Apple Silicon Mac, macOS 15 | `macos-15-arm64` | 2026-11-10 |
+| Intel Mac | `macos-15-x64` | 2026-09-21 |
+| Linux, 64-bit Intel or AMD | `ubuntu-24.04-amd64` | 2026-12-18 |
+| Windows | `windows-x64` | 2026-12-18 |
+
+On that date, do not use `macos-14-arm64`, `ubuntu-22.04-amd64`, `ubuntu-24.04-arm64` or
+`ubuntu-24.04-armhf`. They are still on the page, but they hold a build from 2026-10-03 that
+can cut off a directory listing (see below).
+
+This project was tested against the `macos-arm64` nightly build that reports itself as
+`FujiNet v1.6-d79623d7a 2026-12-18 04:23:30 (RS232)`. If something does not match this guide,
+that version is the reference point. The other files in the table were not tested.
 
 **Check the version line, not the file date.** The nightly release is one page, and its files
 are replaced in place. Each platform file has its own date, and a file can get a new date
@@ -124,7 +138,7 @@ that is longer than 512 bytes.
 **Install** (macOS):
 
 ```
-brew install openssl@4                       # FujiNet-PC needs Homebrew's OpenSSL
+brew install openssl@4                       # only for macos-15-arm64 (Intel: openssl@3)
 mkdir -p ~/fujinet-pc                        # or wherever you want it to live
 tar xf ~/Downloads/fujinet-pc-RS232_*.tar* -C ~/fujinet-pc
 cd ~/fujinet-pc/fujinet-pc-RS232
@@ -135,10 +149,11 @@ Safari removes the `.gz` from the download name, so the file can end in `.tar` o
 `tar xf` reads both. The archive holds one folder, `fujinet-pc-RS232/`. macOS marks every
 file in it as downloaded, so `xattr -dr` clears the whole folder, not only `fujinet`.
 
-The macOS build of FujiNet-PC loads the OpenSSL library from [Homebrew](https://brew.sh). If
-the library is missing, FujiNet-PC stops at once with `Library not loaded:
-/opt/homebrew/opt/openssl@4/lib/libcrypto.4.dylib`. Install the OpenSSL version that this
-error names. Older builds, such as `947873d94`, use `openssl@3`.
+The `macos-arm64` build does not need Homebrew. The two `macos-15` builds load the OpenSSL
+library from [Homebrew](https://brew.sh): `openssl@4` for `macos-15-arm64`, and `openssl@3` for
+`macos-15-x64`. If the library is missing, FujiNet-PC stops at once with `Library not loaded:
+/opt/homebrew/opt/openssl@4/lib/libcrypto.4.dylib` or a similar path. Install the OpenSSL
+version that this error names.
 
 Keep the extracted `fujinet` binary together with the `fnconfig.ini`, `data/`, and `SD/` that
 come with the archive (or that get created on first run). The program uses paths relative to
