@@ -185,7 +185,7 @@ DXPER   EQU     16              ; entries per READDIRX reply
 RXQMAX  EQU     1100            ; the TCP stream queue
 IDLMAX  EQU     8               ; quiet polls before the ACCEPT check
 IDLDRP  EQU     600             ; refused ACCEPTs before a silent client
-                                ; is dropped (about 1 minute)
+                                ; is dropped (1 to 2 minutes)
 ERRBSY  EQU     0CDH            ; STATUS error 205: a client is connected
 
 ;=======================================================================

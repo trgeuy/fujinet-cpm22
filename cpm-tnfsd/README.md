@@ -27,9 +27,9 @@ Current version: `TNFSD` v0.6.
 - **One client at a time.** TNFSD serves one TCP connection at a time. A second
   client waits until the first one disconnects. If the first client sends
   nothing (its machine lost power, for example), TNFSD drops it and serves the
-  next one. This takes about 1 minute with FujiNet firmware from after October
-  2026, and about 1 second with older firmware. The waiting client can give up
-  first: run its command again.
+  next one. This takes 1 to 2 minutes with FujiNet firmware from after
+  October 2026, and about 1 second with older firmware. The waiting client can
+  give up first: run its command again.
 - **Uploads replace existing files.** An upload to an existing name replaces the
   old file. `FUJIPUT` asks `Replace? (Y/N)` first. Other clients may not ask.
   TNFSD writes an upload to a temporary file (the name with the type `$$$`). It
