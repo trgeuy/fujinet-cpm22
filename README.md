@@ -67,8 +67,7 @@ HTTP/HTTPS server. It is repo-only, for the same reason as the folders above. Se
 `cpm-tnfsd/` is `TNFSD`, a TNFS server that runs on CP/M itself. Another machine with a
 FujiNet can then use `FUJIGET`, `FUJIPUT` and `FUJIDIR` on this machine's files: CP/M-to-CP/M
 file transfer over a LAN. It has real limits, and no password protection. Read its README
-before you use it. It is repo-only. See
-<https://github.com/trgeuy/fujinet-cpm22/tree/main/cpm-tnfsd>.
+before you use it. It is in the packaged release since v1.11, in `cpm-tnfsd/`.
 
 `firmware-uploader-apple-silicon/` is unrelated to CP/M itself. It is useful to anyone bringing
 up a real FujiNet adapter from an Apple Silicon Mac. It is a patched drop-in replacement for
